@@ -5,6 +5,7 @@ const maxmind = require('maxmind');
 const authenticator = require('authenticator');
 const jseAPI = require("./../modules/apifunctions.js");
 const express = require('express');
+const net = require('net');
 
 const geoDB = maxmind.openSync('./geoip/GeoIP2-Country.mmdb'); // actually in ../geoip but this is run from ../server.js
 const router = express.Router();
@@ -31,7 +32,14 @@ router.post('/*', function (req, res) {
 	*/
 	let lastIP = req.headers['x-forwarded-for'] || req.connection.remoteAddress || req.socket.remoteAddress || req.connection.socket.remoteAddress || req.ip;
 	if (lastIP.indexOf(',') > -1) { lastIP = lastIP.split(',')[0]; }
-	if (lastIP.indexOf(':') > -1) { lastIP = lastIP.split(':').slice(-1)[0]; }
+	lastIP = String(lastIP).trim();
+	if (net.isIP(lastIP) === 0) {
+		const failed = {};
+		failed.fail = 1;
+		failed.notification = 'Registration Failed: Invalid IP';
+		res.status(400).send(JSON.stringify(failed));
+		return;
+	}
 	let verificationUrl = "https://api.jsecoin.com/captcha/check/"+lastIP+"/";
 	if (JSE.jseTestNet) verificationUrl = "http://localhost:81/captcha/check/"+lastIP+"/";
   request(verificationUrl,function(error,response,bodyRaw) {
